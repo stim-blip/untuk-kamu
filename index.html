@@ -23,22 +23,13 @@
       <div id="progress-fill" class="progress-fill"></div>
     </div>
 
-    <!-- Music Controls (local MP3 if present, otherwise official YouTube Sempurna) -->
-    <audio id="bg-music" src="assets/sempurna.mp3" loop preload="metadata"></audio>
+    <!-- Local Sempurna MP3 (zero ads) -->
+    <audio id="bg-music" src="assets/sempurna.mp3" loop preload="auto"></audio>
     <div id="music-dock" class="music-dock hidden">
       <button id="music-toggle" class="music-btn" type="button" aria-label="Putar atau jeda musik">
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="music-label">Sempurna</span>
       </button>
-      <div id="yt-wrap" class="yt-wrap hidden">
-        <iframe
-          id="yt-player"
-          title="Andra and The Backbone - Sempurna"
-          allow="autoplay; encrypted-media"
-          allowfullscreen
-          loading="lazy"
-        ></iframe>
-      </div>
     </div>
 
     <!-- Opening View -->

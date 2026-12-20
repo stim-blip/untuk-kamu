@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const YT_ID = 'jStNaVCW838'; // Andra & The Backbone - Sempurna
+// Pure Three.js + GSAP + Local Sempurna MP3 (zero ads)
 
 // Auto-detect mobile / low-end ("kentang") phones so WebGL stays smooth & cool
 const IS_MOBILE = window.innerWidth <= 768 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
@@ -1359,80 +1359,34 @@ function initScrollAnimations() {
   );
 }
 
-// --- 6. Music ---
+// --- 6. Local MP3 Music (zero ads, instant play on tap) ---
 const bgMusic = document.getElementById('bg-music');
 const musicDock = document.getElementById('music-dock');
 const musicToggle = document.getElementById('music-toggle');
 const musicLabel = document.getElementById('music-label');
-const ytWrap = document.getElementById('yt-wrap');
-const ytPlayer = document.getElementById('yt-player');
-
-let usingYoutube = false;
-let ytLoaded = false;
-let ytPlaying = false;
-
-let hasLocalMp3 = false;
-fetch('assets/sempurna.mp3', { method: 'HEAD' })
-  .then((r) => { hasLocalMp3 = r.ok; })
-  .catch(() => { hasLocalMp3 = false; });
-
-function ytCmd(func) {
-  ytPlayer.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
-}
-
-function openYoutube() {
-  usingYoutube = true;
-  ytPlaying = true;
-  if (!ytLoaded) {
-    ytPlayer.src = `https://www.youtube.com/embed/${YT_ID}?autoplay=1&loop=1&playlist=${YT_ID}&rel=0&playsinline=1&enablejsapi=1`;
-    ytLoaded = true;
-  } else {
-    ytCmd('unMute');
-    ytCmd('playVideo');
-  }
-  ytWrap.classList.remove('hidden');
-  musicToggle.classList.add('playing');
-  musicLabel.textContent = 'Sempurna';
-}
 
 function startMusic() {
-  // Trigger YouTube synchronously inside click gesture when no local MP3 exists
-  if (!hasLocalMp3) {
-    openYoutube();
-    return;
-  }
   bgMusic.volume = 0;
   bgMusic
     .play()
     .then(() => {
       musicToggle.classList.add('playing');
+      musicLabel.textContent = 'Sempurna';
       let v = 0;
       const iv = setInterval(() => {
-        v = Math.min(0.65, v + 0.04);
+        v = Math.min(0.72, v + 0.05);
         bgMusic.volume = v;
-        if (v >= 0.65) clearInterval(iv);
-      }, 120);
+        if (v >= 0.72) clearInterval(iv);
+      }, 100);
     })
-    .catch(openYoutube);
-}
-
-bgMusic.addEventListener('error', () => {
-  if (!musicDock.classList.contains('hidden')) openYoutube();
-});
-musicToggle.addEventListener('click', () => {
-  if (usingYoutube) {
-    if (ytPlaying) {
-      ytCmd('pauseVideo');
-      ytPlaying = false;
+    .catch(() => {
       musicToggle.classList.remove('playing');
       musicLabel.textContent = 'Putar';
-    } else {
-      ytCmd('playVideo');
-      ytPlaying = true;
-      musicToggle.classList.add('playing');
-      musicLabel.textContent = 'Sempurna';
-    }
-  } else if (bgMusic.paused) startMusic();
+    });
+}
+
+musicToggle.addEventListener('click', () => {
+  if (bgMusic.paused) startMusic();
   else {
     bgMusic.pause();
     musicToggle.classList.remove('playing');
