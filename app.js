@@ -2,6 +2,19 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
 const YT_ID = 'jStNaVCW838'; // Andra & The Backbone - Sempurna
 
+// Auto-detect mobile / low-end ("kentang") phones so WebGL stays smooth & cool
+const IS_MOBILE = window.innerWidth <= 768 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const IS_LOW_END =
+  IS_MOBILE ||
+  (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+  (navigator.deviceMemory && navigator.deviceMemory <= 4);
+const FBM_OCTAVES = IS_LOW_END ? 3 : 5;
+const SPHERE_SEG = IS_LOW_END ? 24 : 48;
+const HERO_SEG = IS_LOW_END ? 32 : 64;
+const HALO_SEG = IS_LOW_END ? 18 : 32;
+const GALAXY_SCALE = IS_LOW_END ? 0.38 : 1.0;
+const MAX_PR = IS_LOW_END ? 1.15 : Math.min(window.devicePixelRatio || 1, 2);
+
 // Shared GLSL 3D Simplex-like value noise for realistic boiling Solar plasma
 const GLSL_NOISE = `
   float hash31(vec3 p) {
@@ -30,7 +43,7 @@ const GLSL_NOISE = `
   float fbm(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < ${FBM_OCTAVES}; i++) {
       v += a * vnoise(p);
       p = p * 2.07 + vec3(1.7, 9.2, 4.3);
       a *= 0.5;
@@ -53,8 +66,8 @@ function makeGlowSpriteTexture(stops) {
 
 // --- 1. Build Deep Space Three.js Scene (inspired by sanidhyy/space-portfolio) ---
 const canvas = document.getElementById('webgl-sky');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_LOW_END, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -88,7 +101,9 @@ function pickStarColor(isCore = false) {
   return new THREE.Color('#ffb98a');               // M soft warm orange
 }
 
-const STAR_COUNT = 7000;
+const STAR_COUNT = IS_LOW_END ? 2600 : 7000;
+const SHELL_END = Math.floor(STAR_COUNT * (3000 / 7000));
+const MW_END = Math.floor(STAR_COUNT * (5500 / 7000));
 const pos = new Float32Array(STAR_COUNT * 3);
 const col = new Float32Array(STAR_COUNT * 3);
 const siz = new Float32Array(STAR_COUNT);
@@ -101,7 +116,7 @@ for (let i = 0; i < STAR_COUNT; i++) {
   // Power-law magnitude distribution: lots of tiny pinpoint stars, fewer bright ones
   const mag = Math.pow(Math.random(), 3.2);
 
-  if (i < 3000) {
+  if (i < SHELL_END) {
     // Deep spherical star shell
     const u = Math.random();
     const v = Math.random();
@@ -116,7 +131,7 @@ for (let i = 0; i < STAR_COUNT; i++) {
     col[i3] = c.r; col[i3 + 1] = c.g; col[i3 + 2] = c.b;
     layerAttr[i] = 0.0;
     spd[i] = 0.4 + Math.random() * 1.1;
-  } else if (i < 5500) {
+  } else if (i < MW_END) {
     // Dense tilted Milky Way band with gaussian core clustering
     const x = (Math.random() - 0.5) * 140;
     const g1 = (Math.random() + Math.random() + Math.random()) / 3 - 0.5;
@@ -157,7 +172,7 @@ const starMat = new THREE.ShaderMaterial({
     uTime: { value: 0 },
     uCamZ: { value: 20 },
     uVel: { value: 0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_PR) }
   },
   vertexColors: true,
   transparent: true,
@@ -239,8 +254,8 @@ const starMat = new THREE.ShaderMaterial({
 const starField = new THREE.Points(starGeo, starMat);
 scene.add(starField);
 
-// Dedicated 110 Hero Bright Stars with crisp 4-point diffraction spikes (Interstellar / JWST feel)
-const HERO_COUNT = 110;
+// Dedicated Hero Bright Stars with crisp 4-point diffraction spikes (Interstellar / JWST feel)
+const HERO_COUNT = IS_LOW_END ? 48 : 110;
 const hPos = new Float32Array(HERO_COUNT * 3);
 const hCol = new Float32Array(HERO_COUNT * 3);
 const hSize = new Float32Array(HERO_COUNT);
@@ -269,7 +284,7 @@ heroGeo.setAttribute('aPhase', new THREE.BufferAttribute(hPhase, 1));
 const heroMat = new THREE.ShaderMaterial({
   uniforms: {
     uTime: { value: 0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_PR) }
   },
   vertexColors: true,
   transparent: true,
@@ -381,6 +396,7 @@ function createSpiralGalaxy({
   rotation = [1.1, 0.2, 0.4],
   rotSpeed = 0.03
 }) {
+  count = Math.max(220, Math.round(count * GALAXY_SCALE));
   const gPos = new Float32Array(count * 3);
   const gCol = new Float32Array(count * 3);
   const gSiz = new Float32Array(count);
@@ -425,7 +441,7 @@ function createSpiralGalaxy({
   geo.setAttribute('aSize', new THREE.BufferAttribute(gSiz, 1));
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+    uniforms: { uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_PR) } },
     vertexColors: true,
     transparent: true,
     depthWrite: false,
@@ -588,12 +604,12 @@ function createProceduralPlanet({
     `
   });
 
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 48), mat);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, SPHERE_SEG, SPHERE_SEG), mat);
   group.add(mesh);
 
   // Outer Fresnel atmospheric halo
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(radius * 1.09, 32, 32),
+    new THREE.SphereGeometry(radius * 1.09, HALO_SEG, HALO_SEG),
     new THREE.ShaderMaterial({
       uniforms: { uRimColor: { value: new THREE.Color(rimColor) }, uPower: { value: rimPower } },
       transparent: true,
@@ -801,7 +817,7 @@ moonMap.colorSpace = THREE.SRGBColorSpace;
 
 const moonGroup = new THREE.Group();
 const moonMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(3.2, 64, 64),
+  new THREE.SphereGeometry(3.2, HERO_SEG, HERO_SEG),
   new THREE.MeshStandardMaterial({
     map: moonMap,
     bumpMap: moonMap,
@@ -814,7 +830,7 @@ moonGroup.add(moonMesh);
 
 // Fresnel atmospheric silver rim around the Moon
 const moonRim = new THREE.Mesh(
-  new THREE.SphereGeometry(3.38, 48, 48),
+  new THREE.SphereGeometry(3.38, HALO_SEG, HALO_SEG),
   new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -863,7 +879,7 @@ scene.add(moonGroup);
 const sunGroup = new THREE.Group();
 const sunUniforms = { uTime: { value: 0 } };
 const sunMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(2.75, 64, 64),
+  new THREE.SphereGeometry(2.75, HERO_SEG, HERO_SEG),
   new THREE.ShaderMaterial({
     uniforms: sunUniforms,
     vertexShader: `
@@ -914,7 +930,7 @@ sunGroup.add(sunMesh);
 
 // Volumetric Fresnel Corona shell
 const sunCorona = new THREE.Mesh(
-  new THREE.SphereGeometry(3.55, 48, 48),
+  new THREE.SphereGeometry(3.55, HALO_SEG, HALO_SEG),
   new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1071,8 +1087,15 @@ let camTargetY = 0;
 let prevCamZ = 20;
 let smoothVel = 0;
 
+let pageHidden = false;
+document.addEventListener('visibilitychange', () => {
+  pageHidden = document.hidden;
+  if (!pageHidden) clock.getDelta();
+});
+
 function animate() {
   requestAnimationFrame(animate);
+  if (pageHidden) return;
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.getElapsedTime();
 
@@ -1146,7 +1169,7 @@ function animate() {
 animate();
 
 window.addEventListener('resize', () => {
-  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  const pr = Math.min(window.devicePixelRatio || 1, MAX_PR);
   renderer.setPixelRatio(pr);
   starMat.uniforms.uPixelRatio.value = pr;
   heroMat.uniforms.uPixelRatio.value = pr;
@@ -1433,11 +1456,23 @@ document.getElementById('btn-open').addEventListener('click', () => {
   }, 540);
 });
 
-document.querySelectorAll('video').forEach((vid) => {
-  vid.addEventListener('play', () => { if (!usingYoutube && !bgMusic.paused) bgMusic.volume = 0.12; });
-  vid.addEventListener('pause', () => { if (!usingYoutube && !bgMusic.paused) bgMusic.volume = 0.62; });
-  vid.addEventListener('ended', () => { if (!usingYoutube && !bgMusic.paused) bgMusic.volume = 0.62; });
-});
+// Play only the 1 GIF-mode video near the viewport (huge RAM/battery win on low-end Android)
+const allVideos = Array.from(document.querySelectorAll('video'));
+if ('IntersectionObserver' in window) {
+  const vidObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const v = entry.target;
+        if (entry.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      }
+    },
+    { rootMargin: '220px 0px' }
+  );
+  allVideos.forEach((v) => vidObserver.observe(v));
+} else {
+  allVideos.forEach((v) => v.play().catch(() => {}));
+}
 
 const lightbox = document.getElementById('lightbox');
 const lightboxImg = document.getElementById('lightbox-img');
